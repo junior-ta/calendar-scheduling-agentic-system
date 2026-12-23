@@ -1,0 +1,13 @@
+.env
+__pycache__/
+.pytest_cache/
+.venv/
+venv/
+runs/
+data/calendar_working.json
+data/calendar_working.json.lock
+data/.calendar-*.tmp
+evaluation/results/
+
+.idea/
+.DS_Store

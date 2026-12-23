@@ -1,0 +1,21 @@
+# Private runtime configuration must never enter the build context.
+.env
+.env.*
+!.env.example
+.git
+.idea
+.venv
+venv
+**/__pycache__
+**/*.py[cod]
+.pytest_cache
+**/.pytest_cache
+runs
+evaluation/results
+data/calendar_working.json
+data/*.lock
+data/.calendar-*.tmp
+legacy
+outputs
+work
+*.log

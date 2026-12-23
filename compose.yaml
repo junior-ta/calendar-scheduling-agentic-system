@@ -1,0 +1,12 @@
+services:
+  agent:
+    image: calendar-agent:latest
+    build: .
+    env_file: .env
+    stdin_open: true
+    tty: true
+    volumes:
+      # Keep approved calendar changes and audit output after --rm exits.
+      - ./data:/app/data
+      - ./runs:/app/runs
+      - ./evaluation/results:/app/evaluation/results

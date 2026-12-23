@@ -1,0 +1,17 @@
+{
+  "timezone": "EST",
+  "working_hours": {
+    "start": "09:00",
+    "end": "17:00",
+    "weekdays": [0, 1, 2, 3, 4]
+  },
+  "protected_blocks": [],
+  "search": {
+    "max_range_days": 31,
+    "min_duration_minutes": 5,
+    "max_duration_minutes": 480,
+    "max_candidates": 5,
+    "step_minutes": 15,
+    "max_search_checks": 10000
+  }
+}

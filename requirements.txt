@@ -1,0 +1,4 @@
+# zoneinfo uses this timezone database on Windows.
+tzdata
+pytest
+python-dotenv>=1.0

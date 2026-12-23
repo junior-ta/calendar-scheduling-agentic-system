@@ -1,0 +1,72 @@
+[
+  {
+    "id": "research",
+    "title": "Research meeting",
+    "start": "2026-11-10T10:00:00-05:00",
+    "end": "2026-11-10T11:00:00-05:00",
+    "priority": "HIGH",
+    "movable": true,
+    "time_flexible": true,
+    "alternative_windows": [{"start": "2026-11-10T11:00:00-05:00", "end": "2026-11-10T13:00:00-05:00"}]
+  },
+  {
+    "id": "lecture",
+    "title": "Lecture",
+    "start": "2026-11-10T12:00:00-05:00",
+    "end": "2026-11-10T13:00:00-05:00",
+    "priority": "HIGH",
+    "movable": false,
+    "time_flexible": false,
+    "alternative_windows": []
+  },
+  {
+    "id": "lecture-wed",
+    "title": "Lecture",
+    "start": "2026-11-11T17:00:00-05:00",
+    "end": "2026-11-11T19:40:00-05:00",
+    "priority": "HIGH",
+    "movable": false,
+    "time_flexible": false,
+    "alternative_windows": []
+  },
+  {
+    "id": "lecture-thu",
+    "title": "Lecture",
+    "start": "2026-11-12T12:00:00-05:00",
+    "end": "2026-11-12T13:00:00-05:00",
+    "priority": "HIGH",
+    "movable": false,
+    "time_flexible": false,
+    "alternative_windows": []
+  },
+  {
+    "id": "work-mon",
+    "title": "Part-time job",
+    "start": "2026-11-09T11:00:00-05:00",
+    "end": "2026-11-09T16:00:00-05:00",
+    "priority": "HIGH",
+    "movable": true,
+    "time_flexible": true,
+    "alternative_windows": [
+      {
+        "start": "2026-11-09T10:00:00-05:00",
+        "end": "2026-11-09T17:00:00-05:00"
+      }
+    ]
+  },
+  {
+    "id": "work-fri",
+    "title": "Part-time job",
+    "start": "2026-11-13T11:00:00-05:00",
+    "end": "2026-11-13T16:00:00-05:00",
+    "priority": "HIGH",
+    "movable": true,
+    "time_flexible": true,
+    "alternative_windows": [
+      {
+        "start": "2026-11-13T10:00:00-05:00",
+        "end": "2026-11-13T17:00:00-05:00"
+      }
+    ]
+  }
+]
