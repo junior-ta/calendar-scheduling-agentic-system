@@ -16,6 +16,7 @@ from typing import Callable
 from agent.audit import RunLog
 from agent.errors import ToolError
 from agent.llm import Model
+from agent.policy import SchedulingPolicy
 from agent.tools import (
     ApprovalGate, CalendarSnapshot, CalendarStore, MeetingRequest, Proposal,
     Relocation, TimeWindow, _fields, _iso, _overlaps, _snapshot_digest, _window_dict,
@@ -59,10 +60,12 @@ class RunResult:
 
 
 class Agent:
-    def __init__(self, store: CalendarStore, model: Model, approver: Callable[[Proposal], str], *,
+    def __init__(self, store: CalendarStore, model: Model, approver: Callable[[Proposal], str] | None = None, *,
                  log_dir: str | Path = "runs", observer: Callable[[str], None] = print,
-                 budgets: Budgets | None = None):
+                 budgets: Budgets | None = None,
+                 review_with_snapshot: Callable[[Proposal, CalendarSnapshot, SchedulingPolicy], str] | None = None):
         self.store, self.model, self.approver = store, model, approver
+        self.review_with_snapshot = review_with_snapshot
         self.observer = observer
         self.workflow = Workflow(budgets or Budgets())
         self.log = RunLog(log_dir)
@@ -294,7 +297,11 @@ class Agent:
                 self._move(State.PARTIAL)
                 self._move(State.HUMAN_APPROVAL)
                 self._display(selected, calendar, policy)
-                decision = self.approver(selected)
+                decision = "cancel"
+                if self.review_with_snapshot is not None:
+                    decision = self.review_with_snapshot(selected, calendar, policy)
+                elif self.approver is not None:
+                    decision = self.approver(selected)
                 # Only exact adapter decisions can grant authority. Arbitrary
                 # model output, dictionaries, and truthy strings fail closed.
                 if decision not in ("approve", "reject", "cancel"):

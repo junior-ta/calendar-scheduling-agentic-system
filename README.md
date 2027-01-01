@@ -1,5 +1,92 @@
 # Calendar Scheduling Agentic System
 
+## Local browser demo
+
+The browser shows the synthetic calendar for November 9–15, 2026. It sends
+meeting requests to a server-configured OpenAI-compatible model. The existing
+Python scheduler checks feasibility and previews a new booking and, when
+needed, one permitted relocation. Approving the preview commits both changes
+to the working copy.
+
+![Desktop preview showing the original Tuesday schedule and the proposed booking and relocation](docs/ui/calendar-review.png)
+
+[Initial week](docs/ui/calendar-week.png) · [Mobile day view and review](docs/ui/calendar-mobile.png) ·
+[Saved calendar](docs/ui/calendar-saved.png)
+
+### Launch
+
+From the checkout root in PowerShell, use Python 3.11 or newer and an
+already-running model server. The commands seed a fresh disposable calendar.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-web.txt
+$demoData = Join-Path runs ("web-demo-" + [guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Path $demoData | Out-Null
+Copy-Item data/calendar.json, data/policy.json -Destination $demoData
+.\.venv\Scripts\python.exe -m calendar_web --data-dir $demoData
+```
+
+Open [the local calendar](http://127.0.0.1:8000). On macOS or Linux, use
+`.venv/bin/python` and copy the same two fixture files into a fresh directory.
+Omit `--data-dir` to use the checkout's `data/` folder. With either option,
+the app reads the working copy when it exists. Use a fresh demo directory to
+replay the relocation. If port 8000 is occupied, supply `--port` and open
+the same loopback address with that port.
+
+Set these variables in the server's shell before launch when needed.
+
+| Variable | Default and behavior |
+| --- | --- |
+| `LOCAL_MODEL_BASE_URL` | `http://127.0.0.1:11434/v1`. For a runtime on port 1234, set `$env:LOCAL_MODEL_BASE_URL = "http://127.0.0.1:1234/v1"`. HTTP endpoints must use loopback. |
+| `LOCAL_MODEL_ID` | Discovers the model via `GET /models` when the endpoint lists exactly one ID. Set `$env:LOCAL_MODEL_ID = "<model-id>"` when several are available or to select a specific ID for completion. |
+| `LOCAL_MODEL_TIMEOUT` | 45 seconds per completion transport operation. The model-list probe uses up to 3 seconds. |
+
+The local adapter sends a JSON Chat Completions request without an API key.
+The runtime must provide `POST /chat/completions` under the configured base
+URL. The health indicator uses `GET /models`. Use **Retry** to recheck an
+unavailable endpoint after starting the runtime or making a model available.
+The BullsAI CLI and Docker setup are documented below.
+
+### Try the relocation
+
+1. Select **Try sample request** to submit a fixed, high-priority advisor
+   meeting for Tuesday, November 10, 2026, from 10 to 11 AM EST.
+2. Compare **Before** and **Proposed**. The preview adds the advisor meeting
+   at 10 AM, moves Research meeting from 10–11 AM to 11 AM–noon and keeps
+   Lecture at noon.
+3. Select **Approve & save**. After the confirmed save, the calendar redraws
+   from `calendar_working.json`. Reload to see the saved changes and
+   check `runs/web/` for the local run trace.
+
+Selecting **Cancel** leaves the calendar as it was. A pending review expires
+after ten minutes and is cleared on server restart. The server handles one
+active scheduling request at a time. If the calendar or policy changes
+during review, the existing approval gate rejects the stale proposal.
+
+### Verification and screenshots
+
+Run `python -m pytest -q` after installing `requirements-web.txt`. Coverage
+includes preview without writes, cancel, duplicate approval, expiry, restart,
+stale snapshot, cross-site rejection, working-copy persistence and local
+gateway response and error handling. The verification run passed 221 tests.
+Two existing filesystem-link tests were skipped due to Windows permissions.
+The normal launcher also served the fixture and reported an unavailable
+local model without creating a working copy.
+
+The screenshots come from the test-only Playwright harness using a fake
+model and disposable fixture data. It verified the desktop and 390 px
+layouts, the pending preview, the confirmed save, the working-copy file
+contents, and a page reload. Live local inference remains unverified because
+no existing model runtime was found on the verification machine.
+
+To reproduce the captures with an existing Chromium-based browser, install
+`playwright` into the web virtual environment and run:
+
+```powershell
+.\.venv\Scripts\python.exe -m tests.capture_web_ui --browser-executable 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
+```
+
 ## Introduction
 
 A bounded calendar scheduling agent built from scratch in Python without an agent orchestration framework. The team implemented the state machine, scheduling tools, policy checks, approval gate, direct LLM gateway client and audit trail.

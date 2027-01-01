@@ -49,6 +49,29 @@ class Model(Protocol):
     def complete_json(self, task: str, payload: dict) -> dict: ...
 
 
+def task_prompt(task: str, payload: dict) -> str:
+    prompt = {"parse": PARSE_PROMPT, "rank": RANK_PROMPT}.get(task)
+    if prompt is None:
+        raise ToolError("Unknown model task", code="bad_model_task")
+    if task == "rank":
+        permitted = [candidate["id"] for candidate in payload.get("candidates", [])]
+        prompt += ("\nPermitted candidate ids: " + json.dumps(permitted)
+                   + "\nRequired array length: " + str(len(permitted))
+                   + "\nOne valid response shape (reorder only these ids): "
+                   + json.dumps({"candidate_ids": permitted}))
+    return prompt
+
+
+def decode_completion(envelope: dict) -> dict:
+    content = envelope["choices"][0]["message"]["content"]
+    if isinstance(content, str) and content.strip().startswith("```"):
+        content = "\n".join(content.strip().splitlines()[1:-1])
+    value = json.loads(content)
+    if not isinstance(value, dict):
+        raise ValueError("Model completion must contain a JSON object")
+    return value
+
+
 class GatewayModel:
     def __init__(self, base_url: str, model: str, api_key: str, *, timeout: float = 30,
                  token_parameter: str = "max_tokens", max_tokens: int = 2048,
@@ -80,17 +103,7 @@ class GatewayModel:
 
     def complete_json(self, task: str, payload: dict) -> dict:
         self.last_usage = None
-        prompt = {"parse": PARSE_PROMPT, "rank": RANK_PROMPT}.get(task)
-        if prompt is None:
-            raise ToolError("Unknown model task", code="bad_model_task")
-        if task == "rank":
-            # Make the response example match THIS call, rather than showing
-            # fictional ids that the model could copy into its answer.
-            permitted = [candidate["id"] for candidate in payload.get("candidates", [])]
-            prompt += ("\nPermitted candidate ids: " + json.dumps(permitted)
-                       + "\nRequired array length: " + str(len(permitted))
-                       + "\nOne valid response shape (reorder only these ids): "
-                       + json.dumps({"candidate_ids": permitted}))
+        prompt = task_prompt(task, payload)
         body = {"model": self.model_name, self.token_parameter: self.max_tokens,
                 "messages": [{"role": "system", "content": prompt},
                              {"role": "user", "content": json.dumps(payload)}]}
@@ -110,14 +123,7 @@ class GatewayModel:
                     ("input", "prompt_tokens"), ("output", "completion_tokens"), ("total", "total_tokens")
                 ) if type(usage.get(key)) is int and usage[key] >= 0}
                 self.last_usage = counts or None
-            content = envelope["choices"][0]["message"]["content"]
-            # Markdown fences are harmless formatting, not an alternative schema.
-            if isinstance(content, str) and content.strip().startswith("```"):
-                content = "\n".join(content.strip().splitlines()[1:-1])
-            value = json.loads(content)
-            if not isinstance(value, dict):
-                raise ValueError()
-            return value
+            return decode_completion(envelope)
         except ToolError:
             raise
         except HTTPError as exc:

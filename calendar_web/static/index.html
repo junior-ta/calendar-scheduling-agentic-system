@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Calendar Studio</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="mast">
+    <div class="shell mast-inner">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Calendar Studio</div>
+      <div class="model">
+        <span id="health" role="status">Checking local model</span>
+        <button id="check-model" class="quiet" type="button" hidden>Retry</button>
+      </div>
+    </div>
+  </header>
+  <main class="shell">
+    <section class="page-head" aria-labelledby="page-title">
+      <div>
+        <p class="eyebrow">Demo calendar</p>
+        <h1 id="page-title">Your schedule</h1>
+      </div>
+      <span id="timezone" class="timezone">EST · UTC−05:00</span>
+    </section>
+    <div class="workspace">
+      <section class="panel calendar" aria-label="Calendar">
+        <header class="calendar-header">
+          <h2 id="date-range">November 2026</h2>
+          <nav class="date-controls" aria-label="Calendar dates">
+            <button id="fixture" type="button" class="outline">Demo week</button>
+            <div class="arrows">
+              <button id="previous" type="button" aria-label="Previous week">‹</button>
+              <button id="next" type="button" aria-label="Next week">›</button>
+            </div>
+          </nav>
+        </header>
+        <div id="calendar-grid"></div>
+        <div id="day-strip" aria-label="Select a day"></div>
+        <div id="day-agenda"></div>
+        <p id="calendar-error" class="message" role="alert" hidden></p>
+      </section>
+      <section class="panel scheduler" aria-labelledby="scheduler-heading">
+        <header class="scheduler-head">
+          <p class="eyebrow">Scheduling assistant</p>
+          <h2 id="scheduler-heading">Request a meeting</h2>
+        </header>
+        <form id="request-form">
+          <label for="request">Scheduling request</label>
+          <textarea id="request" rows="4" maxlength="10000" required placeholder="Include the meeting name, date, time, duration and priority."></textarea>
+          <div class="form-actions">
+            <button id="sample" type="button" class="quiet" disabled>Try sample request</button>
+            <button id="submit" type="submit" class="primary">Find a time <span aria-hidden="true">→</span></button>
+          </div>
+        </form>
+        <p id="run-status" class="message" role="status" hidden></p>
+        <section id="review" aria-labelledby="review-heading" hidden>
+          <div class="review-head">
+            <h3 id="review-heading" tabindex="-1">Review changes</h3>
+            <span id="expiry"></span>
+          </div>
+          <p id="interpretation" class="interpretation"></p>
+          <div id="comparison"></div>
+          <div id="decision-actions" class="decision-actions">
+            <button id="cancel" type="button" class="outline">Cancel</button>
+            <button id="approve" type="button" class="primary">Approve &amp; save</button>
+          </div>
+        </section>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
