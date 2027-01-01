@@ -145,12 +145,14 @@ async function loadCalendar() {
 }
 
 async function checkModel() {
+  if ($("model-provider").value !== "local") return;
   const health = $("health");
   health.className = "";
   health.textContent = "Checking local model";
   $("check-model").hidden = true;
   try {
     const result = await api("/api/health");
+    if ($("model-provider").value !== "local") return;
     health.textContent = result.available ? "Local model ready" : "Local model unavailable";
     health.className = result.available ? "ready" : "unavailable";
     health.title = result.available ? result.model : result.message;
@@ -159,15 +161,35 @@ async function checkModel() {
     if (result.available && $("run-status").dataset.modelIssue === "true") message("");
     $("run-status").dataset.modelIssue = String(!result.available && !runId && !busy);
   } catch {
+    if ($("model-provider").value !== "local") return;
     health.textContent = "Server unavailable";
     health.className = "unavailable";
     $("check-model").hidden = false;
   }
 }
 
+function showProvider() {
+  const cloud = $("model-provider").value === "bullsai";
+  $("cloud-settings").hidden = !cloud;
+  $("cloud-key").disabled = $("cloud-model").disabled = !cloud;
+  $("cloud-key").required = cloud;
+  if (cloud) {
+    $("health").className = "";
+    $("health").textContent = "BullsAI selected";
+    $("health").title = "";
+    $("check-model").hidden = true;
+    if ($("run-status").dataset.modelIssue === "true") message("");
+  } else {
+    $("cloud-key").value = "";
+    checkModel();
+  }
+}
+
 function setBusy(value) {
   busy = value;
   $("request").readOnly = value;
+  $("model-provider").disabled = value;
+  $("cloud-key").readOnly = $("cloud-model").readOnly = value;
   $("submit").disabled = value;
   $("sample").disabled = value || !calendar;
 }
@@ -247,6 +269,10 @@ function renderReview(view) {
 
 async function updateRun(run) {
   clearTimeout(pollTimer);
+  if (run.provider !== $("model-provider").value) {
+    $("model-provider").value = run.provider;
+    showProvider();
+  }
   if (run.phase === "review") {
     message("");
     showReview(run);
@@ -268,7 +294,7 @@ async function updateRun(run) {
       $("review").hidden = true;
       const stale = ["stale_approval", "stale_calendar"].includes(run.error_code);
       const localError = run.error_code?.startsWith("local_");
-      if (localError) {
+      if (run.provider === "local" && localError) {
         $("health").textContent = "Local model unavailable";
         $("health").className = "unavailable";
         $("check-model").hidden = false;
@@ -314,12 +340,20 @@ async function poll() {
 
 async function submit(text) {
   if (busy || !text.trim()) return;
+  const provider = $("model-provider").value;
+  const model = { provider };
+  if (provider === "bullsai") {
+    model.api_key = $("cloud-key").value.trim();
+    const modelId = $("cloud-model").value.trim();
+    if (modelId) model.model_id = modelId;
+  }
   setBusy(true);
   $("review").hidden = true;
   $("review-heading").textContent = "Review changes";
   message("Finding a feasible time…");
   try {
-    const run = await api("/api/requests", { text });
+    const run = await api("/api/requests", { text, model });
+    if (provider === "bullsai") $("cloud-key").value = "";
     runId = run.id;
     sessionStorage.setItem("calendar-run", runId);
     await updateRun(run);
@@ -353,6 +387,7 @@ $("fixture").addEventListener("click", () => {
 });
 mobile.addEventListener("change", renderCalendar);
 $("check-model").addEventListener("click", checkModel);
+$("model-provider").addEventListener("change", showProvider);
 $("request-form").addEventListener("submit", (event) => {
   event.preventDefault();
   submit($("request").value);

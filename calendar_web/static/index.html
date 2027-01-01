@@ -48,6 +48,21 @@
           <h2 id="scheduler-heading">Request a meeting</h2>
         </header>
         <form id="request-form">
+          <div class="model-settings">
+            <label for="model-provider">Scheduling model</label>
+            <select id="model-provider">
+              <option value="local">Local model</option>
+              <option value="bullsai">BullsAI · Cloud</option>
+            </select>
+            <div id="cloud-settings" hidden>
+              <label for="cloud-key">BullsAI API key</label>
+              <input type="password" id="cloud-key" maxlength="4096" autocomplete="off" disabled>
+              <label for="cloud-model">BullsAI model ID (optional)</label>
+              <input type="text" id="cloud-model" maxlength="150" spellcheck="false"
+                     placeholder="Use the default model" disabled>
+              <p class="model-note">BullsAI receives your request and the calendar details it needs for scheduling.</p>
+            </div>
+          </div>
           <label for="request">Scheduling request</label>
           <textarea id="request" rows="4" maxlength="10000" required placeholder="Include the meeting name, date, time, duration and priority."></textarea>
           <div class="form-actions">

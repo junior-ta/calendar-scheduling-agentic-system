@@ -9,15 +9,10 @@ import os
 from http.client import HTTPException
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
-from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
+from urllib.request import ProxyHandler, Request, build_opener
 
 from agent.errors import ToolError
-from agent.llm import decode_completion, task_prompt
-
-
-class NoRedirects(HTTPRedirectHandler):
-    def redirect_request(self, *args, **kwargs):
-        return None
+from agent.llm import NoRedirects, decode_completion, task_prompt
 
 
 class LocalEndpoint:

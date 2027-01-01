@@ -43,6 +43,7 @@ def preview_for(proposal, calendar, policy):
 @dataclass
 class ReviewRun:
     id: str
+    provider: str
     phase: str = "working"
     preview: dict | None = None
     decision: str | None = None
@@ -54,30 +55,31 @@ class ReviewRun:
     calendar_changed: bool = False
 
     def status(self) -> dict:
-        return {"id": self.id, "phase": self.phase, "preview": self.preview,
+        return {"id": self.id, "provider": self.provider, "phase": self.phase, "preview": self.preview,
                 "expires_at": self.expires_at, "terminal": self.terminal,
                 "message": self.message, "error_code": self.error_code,
                 "calendar_changed": self.calendar_changed}
 
 
 class Reviews:
-    def __init__(self, store, model_factory, log_dir: Path, review_seconds: float):
-        self.store, self.model_factory, self.log_dir = store, model_factory, log_dir
+    def __init__(self, store, log_dir: Path, review_seconds: float):
+        self.store, self.log_dir = store, log_dir
         self.review_seconds = review_seconds
         self.condition = Condition()
         self.runs: dict[str, ReviewRun] = {}
         self.thread: Thread | None = None
         self.closed = False
 
-    def start(self, text: str) -> dict:
+    def start(self, text: str, provider: str, model_factory) -> dict:
         with self.condition:
             if self.closed or (self.thread and self.thread.is_alive()):
                 raise ToolError("A scheduling request is already active.", code="busy")
             if len(self.runs) == 16:
                 del self.runs[next(iter(self.runs))]
-            run = ReviewRun(uuid4().hex)
+            run = ReviewRun(uuid4().hex, provider)
             self.runs[run.id] = run
-            self.thread = Thread(target=self._work, args=(run, text), name="calendar-agent", daemon=True)
+            self.thread = Thread(target=self._work, args=(run, text, model_factory),
+                                 name="calendar-agent", daemon=True)
             self.thread.start()
             return run.status()
 
@@ -116,10 +118,10 @@ class Reviews:
             run.phase = "finishing"
             return run.decision if run.decision in ("approve", "cancel") else "cancel"
 
-    def _work(self, run, text):
+    def _work(self, run, text, model_factory):
         agent = None
         try:
-            agent = Agent(self.store, self.model_factory(), log_dir=self.log_dir,
+            agent = Agent(self.store, model_factory(), log_dir=self.log_dir,
                           observer=lambda _: None, review_with_snapshot=partial(self._review, run))
             result = agent.run(text)
             terminal, message, code = result.terminal, result.message, result.error_code

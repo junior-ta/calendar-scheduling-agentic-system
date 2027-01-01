@@ -1,6 +1,10 @@
 """Exercise the browser boundary around the real scheduler and working copy."""
 
+from io import BytesIO
+import json
 from time import monotonic, sleep
+from types import SimpleNamespace
+from urllib.error import HTTPError
 
 import pytest
 
@@ -9,6 +13,7 @@ pytest.importorskip("httpx", reason="Install requirements-web.txt for browser AP
 from fastapi.testclient import TestClient
 
 from agent.errors import ToolError
+from agent.llm import BULLSAI_BASE_URL, BULLSAI_MODEL_ID
 from calendar_web.app import create_app
 from tests.fakes import DEMO_REQUEST, FakeModel
 
@@ -159,3 +164,63 @@ def test_requests_without_proposals_finish_without_review(agent_store, tmp_path,
         assert result["terminal"] == terminal and result["preview"] is None
         assert not result["calendar_changed"]
     assert not agent_store.copy_path.exists()
+
+
+@pytest.mark.parametrize("model_id", [None, "openai/test-model"])
+def test_cloud_selection_uses_bullsai_and_preserves_approval(client, agent_store, tmp_path, monkeypatch, model_id):
+    calls = []
+    secret = "example-cloud-key"
+
+    def cloud_open(request, *, timeout):
+        assert request.full_url == BULLSAI_BASE_URL + "/chat/completions"
+        assert request.get_header("Authorization") == f"Bearer {secret}"
+        body = json.loads(request.data)
+        assert body["model"] == (model_id or BULLSAI_MODEL_ID)
+        assert secret not in request.data.decode()
+        calls.append(body)
+        parsed = FakeModel().complete_json("parse", {})
+        return BytesIO(json.dumps({"choices": [{"message": {"content": json.dumps(parsed)}}]}).encode())
+
+    monkeypatch.setattr("agent.llm.build_opener", lambda *_: SimpleNamespace(open=cloud_open))
+    model = {"provider": "bullsai", "api_key": secret}
+    if model_id:
+        model["model_id"] = model_id
+    response = client.post("/api/requests", json={"text": DEMO_REQUEST, "model": model})
+    assert response.status_code == 202
+    route = "/api/requests/" + response.json()["id"]
+    review = await_phase(client, route, "review")
+    assert calls and review["provider"] == "bullsai" and review["preview"]["moved"]
+    assert not agent_store.copy_path.exists()
+    assert client.post(route + "/decision", json={"decision": "approve"}).status_code == 202
+    result = await_phase(client, route, "complete")
+    assert result["calendar_changed"] and secret not in json.dumps(result)
+    assert all(secret not in path.read_text(encoding="utf-8") for path in (tmp_path / "logs").iterdir())
+
+
+def test_cloud_auth_error_has_no_local_fallback(client, agent_store, monkeypatch):
+    secret = "example-bad-cloud-key"
+
+    def cloud_open(request, *, timeout):
+        raise HTTPError(request.full_url, 401, "Unauthorized", {}, BytesIO(secret.encode()))
+
+    monkeypatch.setattr("agent.llm.build_opener", lambda *_: SimpleNamespace(open=cloud_open))
+    response = client.post("/api/requests", json={"text": DEMO_REQUEST,
+                           "model": {"provider": "bullsai", "api_key": secret}})
+    assert response.status_code == 202
+    result = await_phase(client, "/api/requests/" + response.json()["id"], "complete")
+    assert result["error_code"] == "llm_http_error" and "401" in result["message"]
+    assert result["preview"] is None and not agent_store.copy_path.exists()
+    assert secret not in json.dumps(result)
+
+
+@pytest.mark.parametrize("model", [
+    {"provider": "bullsai"},
+    {"provider": "bullsai", "api_key": "test secret bad whitespace"},
+    {"provider": "bullsai", "api_key": "test-secret", "base_url": "https://custom.example/v1"},
+    {"provider": "local", "api_key": "test-secret"},
+    {"provider": "unrecognized", "api_key": "test-secret"},
+])
+def test_invalid_model_selection_keeps_credentials_out_of_error(client, model):
+    response = client.post("/api/requests", json={"text": DEMO_REQUEST, "model": model})
+    assert response.status_code == 422
+    assert response.json() == {"message": "Check the request and model settings."}

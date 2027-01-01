@@ -15,10 +15,10 @@
 }
 body { margin: 0; }
 [hidden] { display: none !important; }
-button, textarea { font: inherit; }
+button, textarea, select, input { font: inherit; }
 button { cursor: pointer; color: inherit; }
 button:disabled { cursor: default; opacity: .48; }
-button:focus-visible, textarea:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+button:focus-visible, textarea:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .shell { width: min(1512px, calc(100% - 80px)); margin-inline: auto; }
 .mast { background: #fff; border-bottom: 1px solid var(--line); }
 .mast-inner { display: flex; justify-content: space-between; align-items: center; min-height: 68px; gap: 16px; }
@@ -76,7 +76,12 @@ h3 { font-size: 1.13rem; letter-spacing: -.02em; margin: 0; }
 .scheduler { padding: 19px; }
 .scheduler-head { margin-bottom: 15px; }
 label { display: block; font-size: .79rem; color: var(--muted); margin-bottom: 6px; }
-textarea { display: block; resize: vertical; width: 100%; padding: 10px 11px; border: 1px solid #d5d5e6; border-radius: 9px; color: var(--ink); background: #fcfcff; font-size: .86rem; line-height: 1.45; }
+textarea, .model-settings select, .model-settings input { display: block; width: 100%; padding: 9px 11px; border: 1px solid #d5d5e6; border-radius: 9px; color: var(--ink); background: #fcfcff; font-size: .86rem; line-height: 1.45; }
+textarea { resize: vertical; }
+.model-settings { margin-bottom: 12px; }
+#cloud-settings { border-left: 2px solid var(--line); padding-left: 11px; margin-top: 10px; }
+#cloud-settings label { margin-top: 9px; }
+.model-note { color: var(--muted); font-size: .75rem; line-height: 1.4; margin: 7px 0 0; }
 textarea::placeholder { color: #626b84; }
 .form-actions, .decision-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 10px; }
 .message { background: #f5f3ff; margin: 14px 0 0; padding: 9px 10px; color: #48368c; border-radius: 8px; font-size: .8rem; line-height: 1.4; overflow-wrap: anywhere; }

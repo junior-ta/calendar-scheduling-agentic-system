@@ -2,8 +2,8 @@
 
 ## Local browser demo
 
-The browser shows the synthetic calendar for November 9–15, 2026. It sends
-meeting requests to a server-configured OpenAI-compatible model. The existing
+The browser shows the synthetic calendar for November 9–15, 2026. Choose a
+server-configured local model or the UB BullsAI cloud gateway. The existing
 Python scheduler checks feasibility and previews a new booking and, when
 needed, one permitted relocation. Approving the preview commits both changes
 to the working copy.
@@ -15,8 +15,8 @@ to the working copy.
 
 ### Launch
 
-From the checkout root in PowerShell, use Python 3.11 or newer and an
-already-running model server. The commands seed a fresh disposable calendar.
+From the checkout root in PowerShell, use Python 3.11 or newer. The commands
+seed a fresh disposable calendar.
 
 ```powershell
 python -m venv .venv
@@ -34,7 +34,8 @@ the app reads the working copy when it exists. Use a fresh demo directory to
 replay the relocation. If port 8000 is occupied, supply `--port` and open
 the same loopback address with that port.
 
-Set these variables in the server's shell before launch when needed.
+**Local model** is selected by default. Start your existing model runtime and
+set these variables in the server's shell before launch when needed.
 
 | Variable | Default and behavior |
 | --- | --- |
@@ -46,6 +47,15 @@ The local adapter sends a JSON Chat Completions request without an API key.
 The runtime must provide `POST /chat/completions` under the configured base
 URL. The health indicator uses `GET /models`. Use **Retry** to recheck an
 unavailable endpoint after starting the runtime or making a model available.
+
+For **BullsAI · Cloud**, connect to the UB network or VPN, select the option in
+the booking form, and enter your course-issued BullsAI API key. Leave the model
+ID blank to use `openai/gpt-oss-120b`, or enter a model ID enabled for your key.
+The server sends the scheduling request and relevant calendar context to the
+fixed BullsAI HTTPS gateway. The key is used in memory for the submitted run
+and cleared from the form after the server accepts it. Enter it again for your
+next cloud request. Both model choices use the same preview and approval flow.
+
 The BullsAI CLI and Docker setup are documented below.
 
 ### Try the relocation
@@ -69,7 +79,9 @@ during review, the existing approval gate rejects the stale proposal.
 Run `python -m pytest -q` after installing `requirements-web.txt`. Coverage
 includes preview without writes, cancel, duplicate approval, expiry, restart,
 stale snapshot, cross-site rejection, working-copy persistence and local
-gateway response and error handling. The verification run passed 221 tests.
+gateway response and error handling. BullsAI routing, invalid credentials,
+and the approval flow are covered with mocked transport. The verification run
+passed 229 tests.
 Two existing filesystem-link tests were skipped due to Windows permissions.
 The normal launcher also served the fixture and reported an unavailable
 local model without creating a working copy.
@@ -77,8 +89,8 @@ local model without creating a working copy.
 The screenshots come from the test-only Playwright harness using a fake
 model and disposable fixture data. It verified the desktop and 390 px
 layouts, the pending preview, the confirmed save, the working-copy file
-contents, and a page reload. Live local inference remains unverified because
-no existing model runtime was found on the verification machine.
+contents, and a page reload. Live inference remains unverified for both model
+choices.
 
 To reproduce the captures with an existing Chromium-based browser, install
 `playwright` into the web virtual environment and run:

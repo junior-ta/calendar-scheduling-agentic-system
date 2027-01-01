@@ -2,15 +2,16 @@
 
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Callable, Literal
+from typing import Annotated, Callable, Literal
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
 
 from agent.errors import ToolError
-from agent.llm import Model
+from agent.llm import BULLSAI_BASE_URL, BULLSAI_MODEL_ID, GatewayModel, Model
 from agent.local_model import LocalEndpoint
 from agent.tools import CalendarStore
 from calendar_web.reviews import Reviews, display_event
@@ -19,9 +20,36 @@ ROOT = Path(__file__).resolve().parents[1]
 STATIC = Path(__file__).with_name("static")
 
 
+class LocalSelection(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    provider: Literal["local"]
+
+
+class BullsAISelection(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    provider: Literal["bullsai"]
+    api_key: SecretStr = Field(min_length=1, max_length=4096)
+    model_id: str = Field(default=BULLSAI_MODEL_ID, min_length=1, max_length=150,
+                          pattern=r"^[A-Za-z0-9][A-Za-z0-9._:/-]*$")
+
+    @field_validator("api_key")
+    @classmethod
+    def validate_key(cls, key):
+        if not all("!" <= char <= "~" for char in key.get_secret_value()):
+            raise ValueError("Enter a valid API key.")
+        return key
+
+    def create_model(self) -> Model:
+        return GatewayModel(BULLSAI_BASE_URL, self.model_id, self.api_key.get_secret_value(),
+                            reasoning_effort="low", direct=True)
+
+
 class SchedulingText(BaseModel):
     model_config = ConfigDict(extra="forbid")
     text: str = Field(min_length=1, max_length=10000)
+    model: Annotated[LocalSelection | BullsAISelection, Field(discriminator="provider")] = (
+        LocalSelection(provider="local")
+    )
 
     @field_validator("text")
     @classmethod
@@ -42,7 +70,7 @@ def create_app(*, data_dir: Path = ROOT / "data", log_dir: Path = ROOT / "runs" 
     store = CalendarStore(data_dir)
     factory = model_factory or (lambda: LocalEndpoint.from_environment().create_model())
     health = health_check or (lambda: LocalEndpoint.from_environment().select_model())
-    reviews = Reviews(store, factory, log_dir, review_seconds)
+    reviews = Reviews(store, log_dir, review_seconds)
 
     @asynccontextmanager
     async def lifespan(app):
@@ -79,6 +107,11 @@ def create_app(*, data_dir: Path = ROOT / "data", log_dir: Path = ROOT / "runs" 
         status = {"busy": 409, "review_missing": 404, "review_closed": 409}.get(exc.code, 503)
         return JSONResponse({"message": str(exc), "error_code": exc.code}, status_code=status)
 
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(request, exc):
+        # Validation errors can contain the original payload, including a key.
+        return JSONResponse({"message": "Check the request and model settings."}, status_code=422)
+
     @app.get("/")
     def home():
         return FileResponse(STATIC / "index.html")
@@ -101,7 +134,9 @@ def create_app(*, data_dir: Path = ROOT / "data", log_dir: Path = ROOT / "runs" 
 
     @app.post("/api/requests", status_code=202)
     def submit(body: SchedulingText):
-        return reviews.start(body.text)
+        selection = body.model
+        selected_factory = selection.create_model if isinstance(selection, BullsAISelection) else factory
+        return reviews.start(body.text, selection.provider, selected_factory)
 
     @app.get("/api/requests/{run_id}")
     def status(run_id: str):
